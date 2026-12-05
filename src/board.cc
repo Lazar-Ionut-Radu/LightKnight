@@ -742,4 +742,132 @@ namespace lightknight {
         return GetPiece(move.OriginBB());
     }
     
+    int Board::StaticExchangeEval(uint64_t from, uint64_t to) const {
+        assert(from), assert(to);
+        assert(GetPiece(from) != Piece::kEmpty);
+        assert(GetPiece(to) != Piece::kEmpty);
+
+        static constexpr int kPieceValuesSEE[] = {
+            100,     // kWhitePawn
+            320,     // kWhiteKnight
+            330,     // kWhiteBishop
+            500,     // kWhiteRook
+            900,     // kWhiteQueen
+            20'000,  // kWhiteKing
+            100,     // kBlackPawn
+            320,     // kBlackKnight
+            330,     // kBlackBishop
+            500,     // kBlackRook
+            900,     // kBlackQueen
+            20'000,  // kBlackKing
+        };
+
+        // Score of this capture sequence from the POV of the first player's move.
+        // There are two passes: forward pass & backwards pass.
+        // The forward pass makes see_score[i] = what the moving side stands to win by capturing,
+        // if the capture chain were stop at depth i.
+        // The backwards pass takes into account stopping the takes chain by not capturing back
+        // at whatever point.
+        int see_score[32]; 
+        int ply = 0;
+        
+        // Knights may not block an xray bcs they don't attack on straights or diagonals.
+        const uint64_t may_block_xray_bb = 
+            piece_bitboards[Piece::kWhitePawn] | piece_bitboards[Piece::kBlackPawn] |
+            piece_bitboards[Piece::kWhiteBishop] | piece_bitboards[Piece::kBlackBishop] |
+            piece_bitboards[Piece::kWhiteRook] | piece_bitboards[Piece::kBlackRook] |
+            piece_bitboards[Piece::kWhiteQueen] | piece_bitboards[Piece::kBlackQueen];
+
+        uint64_t straight_sliders_bb = 
+            piece_bitboards[Piece::kWhiteRook] | piece_bitboards[Piece::kBlackRook] |
+            piece_bitboards[Piece::kWhiteQueen] | piece_bitboards[Piece::kBlackQueen];
+
+        uint64_t diagonal_sliders_bb = 
+            piece_bitboards[Piece::kWhiteBishop] | piece_bitboards[Piece::kBlackBishop] |
+            piece_bitboards[Piece::kWhiteQueen] | piece_bitboards[Piece::kBlackQueen];
+
+        uint64_t occupancy_bb = ~piece_bitboards[Piece::kEmpty];
+        uint64_t att_def_bb = AttackersBB(to, Color::kWhite) | AttackersBB(to, Color::kBlack);
+      
+        Piece moved_piece = GetPiece(from);
+        int moved_piece_value = kPieceValuesSEE[moved_piece]; 
+        see_score[0] = kPieceValuesSEE[GetPiece(to)];
+        
+        // Iteratively swap off the least valuable attacker of the `to` square.
+        do {
+            // Simulate making the capture.
+            ply++;
+            moved_piece = GetPiece(from), assert(moved_piece != Piece::kEmpty);
+            
+            // If the capture made by the opponent is a pawn promotion then, by capturing, we stand
+            // to win a queen, not a pawn.
+            // At the same time, the opponent also won 800 points of material when promoting 
+            // the previous move. 
+            if (((from & piece_bitboards[kWhitePawn]) && ((to & kRank8) != 0ull)) ||
+                ((from & piece_bitboards[kBlackPawn]) && ((to & kRank1) != 0ull))
+            ) {
+                moved_piece_value = kPieceValuesSEE[kWhiteQueen];
+                see_score[ply-1] += kPieceValuesSEE[kWhiteQueen] - kPieceValuesSEE[kWhitePawn];
+            }
+            else {
+                moved_piece_value = kPieceValuesSEE[moved_piece];
+            }
+
+            // Update material score swapped until now.
+            see_score[ply] = moved_piece_value - see_score[ply - 1];
+
+            att_def_bb &= ~from;
+            occupancy_bb &= ~from;
+            straight_sliders_bb &= ~from;
+            diagonal_sliders_bb &= ~from;
+
+            // The capture may have uncovered another xray attack / defence. Add it to the bitboard
+            // if it exists.
+            if (may_block_xray_bb & from) {
+                const Square to_sq = BitboardToSquare(to);
+                const Square from_sq = BitboardToSquare(from);
+                const uint64_t line = kLineBB[to_sq][from_sq];
+
+                if (line) {
+                    const uint64_t beyond_from_bb = line & ~kSegmentBB[to_sq][from_sq];
+                    att_def_bb |= beyond_from_bb & 
+                        (RookAttackBB(to_sq, occupancy_bb) & straight_sliders_bb |
+                        BishopAttackBB(to_sq, occupancy_bb) & diagonal_sliders_bb);
+                }
+            }
+
+            // Find the piece that captures next (least valuable)
+            const Color side = OppositeColor(GetPieceColor(moved_piece));
+            const uint64_t attackers_bb = att_def_bb & color_bitboards[side];
+            
+            // When a pawn capture means promotion change the order of pieces. Those pawns are not
+            // least valuable.
+            // pawn 0, knight 1, bishop 2, rook 3, queen 4, king 5
+            static constexpr int kNormalOrder[6]    = {0, 1, 2, 3, 4, 5};
+            static constexpr int kPromoRankOrder[6] = {1, 2, 3, 0, 4, 5};
+
+            const bool is_promo_rank = 
+                (((kRank8 & to) != 0ull) && side == Color::kWhite) ||
+                (((kRank1 & to) != 0ull) && side == Color::kBlack);
+            const int* const order = is_promo_rank ? kPromoRankOrder : kNormalOrder;
+
+            from = 0ull;
+            for (int idx = 0; idx < 6; ++idx) {
+                const int piece_idx = side * 6 + order[idx];
+                const uint64_t candidates = attackers_bb & piece_bitboards[piece_idx];
+
+                if (candidates) {
+                    from = LSB(candidates);
+                    break;
+                }
+            }
+        } while (from);
+
+        // One player may stop the capture chain if it's favorable.
+        while (--ply) { 
+            see_score[ply-1] = -std::max(-see_score[ply-1], see_score[ply]);
+        }
+        
+        return see_score[0];
+    }
 } // namespace lightknight

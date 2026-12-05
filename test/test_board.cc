@@ -509,3 +509,104 @@ TEST_CASE(
         }
     }
 }
+
+struct StaticExchangeEvalCheck {
+    const char* fen;
+    const Square from_sq;
+    const Square to_sq;
+    int see_score;
+};
+
+static const std::array<StaticExchangeEvalCheck, 9> see_tests = {
+    {
+        {
+            .fen = "1k1r4/1pp4p/p7/4p3/8/P5P1/1PP4P/2K1R3 w - - 0 1",
+            .from_sq = Square::E1,
+            .to_sq = Square::E5,
+            .see_score = 100,
+        },
+        {
+            .fen = "r1bq1rk1/1pp1ppbp/1nnp2p1/p7/P3PP2/1PNP1NP1/2P3BP/R1BQ1RK1 b - - 0 10",
+            .from_sq = Square::G7,
+            .to_sq = Square::C3,
+            .see_score = 320,
+        },
+        {
+            .fen = "1r1q1rk1/1p3p1p/1n2p1p1/p1p1p3/P1P2PP1/1P1P1Q1P/1R4B1/6K1 w - - 0 20",
+            .from_sq = Square::F3,
+            .to_sq = Square::B7,
+            .see_score = -300, 
+        },
+        {
+            .fen = "1k1r3q/1ppn3p/p4b2/4p3/8/P2N2P1/1PP1R1BP/2K1Q3 w - - 0 1",
+            .from_sq = Square::D3,
+            .to_sq = Square::E5,
+            .see_score = -220,
+        },
+        {
+            .fen = "1n2q2k/p1bpr1bp/4rpn1/4p3/3P2N1/2B1R1B1/PBP1RPP1/RN1QK3 w - - 0 1",
+            .from_sq = Square::D4,
+            .to_sq = Square::E5,
+            .see_score = 0,
+        },
+        {
+            .fen = "2r5/1P4pk/p2p1b1p/5b1n/BB3p2/2R2p2/P1P2P2/4RK2 w - - 0 1",
+            .from_sq = Square::C3,
+            .to_sq = Square::C8,
+            .see_score = 500,
+        },
+        {
+            .fen = "8/3r2pk/7p/8/2b5/5B1P/2p2PPK/2Nn3R w - - 0 1",
+            .from_sq = Square::F3,
+            .to_sq = Square::D1,
+            .see_score = -10,
+        },
+        {
+            .fen = "8/4k3/2Kp4/4P3/8/8/8/8 w - - 0 1",
+            .from_sq = Square::E5,
+            .to_sq = Square::D6,
+            .see_score = 100,
+        },
+        {
+            .fen = "8/2p1p1k1/3p4/3KP3/8/8/8/8 w - - 0 1",
+            .from_sq = Square::E5,
+            .to_sq = Square::D6,
+            .see_score = 0,
+        }
+    }
+};
+
+TEST_CASE(
+    "Board::StaticExchangeEval",
+    "[UnitTest][Board]"
+) {
+    for (const StaticExchangeEvalCheck& test : see_tests) {
+        const std::string& fen = test.fen;
+        uint64_t from = lightknight::SquareToBitboard(test.from_sq);
+        uint64_t to = lightknight::SquareToBitboard(test.to_sq);
+        
+        const std::string section_name = fen + " from " + [&] {
+            std::ostringstream oss;
+            oss << test.from_sq << " to " << test.to_sq;
+            return oss.str();
+        }();
+
+        SECTION(section_name) {
+            const lightknight::Board board(fen);
+
+            int see = board.StaticExchangeEval(from, to);
+            CHECK(see == test.see_score);
+        }
+    }
+}
+/*
+see[0] = 100 pawn
+see[1] = 800 queen
+see[2] = 500 - 800 = -300 rook
+see[3] = 330 - -300 = 630 bishop
+
+see[3] = 630
+see[2] = -max(300, 630) = -630
+see[1] = -max(-800, -630) = 630
+see[0] = -max(-100, 630) = -630
+*/

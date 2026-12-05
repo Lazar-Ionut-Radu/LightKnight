@@ -66,7 +66,7 @@ namespace lightknight {
         uint64_t DefendedBB(Color color) const;
         uint64_t AttackersBB(uint64_t square_bb, Color my_color) const;
         bool IsSquareAttacked(uint64_t square_bb, Color my_color) const;
-
+        
         bool IsInCheck(Color color) const;
         bool IsCheckMate(std::vector<lightknight::Move> &moves) const;
         bool IsStaleMate(std::vector<lightknight::Move> &moves) const;
@@ -91,6 +91,8 @@ namespace lightknight {
         bool IsCapture(Move move) const;
         Piece GetCapturedPiece(Move move) const;
         Piece GetMovedPiece(Move move) const;
+
+        int StaticExchangeEval(uint64_t from, uint64_t to) const;
     }; // class Board
 } // namespace lightknight
 
