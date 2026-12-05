@@ -747,21 +747,6 @@ namespace lightknight {
         assert(GetPiece(from) != Piece::kEmpty);
         assert(GetPiece(to) != Piece::kEmpty);
 
-        static constexpr int kPieceValuesSEE[] = {
-            100,     // kWhitePawn
-            320,     // kWhiteKnight
-            330,     // kWhiteBishop
-            500,     // kWhiteRook
-            900,     // kWhiteQueen
-            20'000,  // kWhiteKing
-            100,     // kBlackPawn
-            320,     // kBlackKnight
-            330,     // kBlackBishop
-            500,     // kBlackRook
-            900,     // kBlackQueen
-            20'000,  // kBlackKing
-        };
-
         // Score of this capture sequence from the POV of the first player's move.
         // There are two passes: forward pass & backwards pass.
         // The forward pass makes see_score[i] = what the moving side stands to win by capturing,

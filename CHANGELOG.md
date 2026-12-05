@@ -2,6 +2,14 @@
 
 All notable changes to LightKnight are documented in this file.
 
+## [0.4.4] - 2026-12-05
+
+### Added
+- A Static Exchange Evaluation that takes promotions (to a queen) and king captures into consideration. Does not consider en passant and the whether or not captures leave the king into check (it's a heuristic after all)
+
+### Changed
+- Move ordering. Captures are classified into Winning+Equal / Losing with SEE. QS captures that MVV-LVA deems losing are reclassified using SEE. SEE is not run on QS moves that are winning or equal by MVV-LVA.
+
 ## [0.4.3] - 2026-09-17
 
 ### Added

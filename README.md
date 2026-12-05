@@ -40,26 +40,32 @@ a good summary of which can be found [here](https://gist.github.com/DOBRO/2592c6
     * Isolated pawns
     * Connected pawns
     * Defended pawns
-  * Doubles / Tripled pawns penalty
+  * Doubled / Tripled pawns penalty
   * King pawn shield bonuses
   * Tempo bonus
   * Bishop pair bonus
 
 * <b>Move ordering:</b>
-  * MVV-LVA (Most Valuable Victim - Least valuable Attacker) for ordering captures
+  * SEE, Static Exchange Evaluation and MVV-LVA (Most Valuable Victim - Least Valuable Attacker) for ordering captures
   * Killer Heuristic, by default 2 killer moves per ply. Search first killers at this depth then killers with -2 ply.
   * History Heuristic for ordering quiet moves. Not used in Quiescence search:
     * History bonus: ``depth*depth`` (when a quiet move causes a cutoff)
     * History penalty: ``-depth*depth / 2`` (when a cutoff happens, for the quiet moves searched beforehands)
   * Exact ordering:
     * TT move
-    * Queen promotions
-    * Winning captures
-    * Equal captures
+    * Queen promotions (captures firsts)
+    * Winning + Equal captures (sorted by SEE)
     * Underpromotions
-    * Killer moves
-    * Quiet moves
-    * Losing captures
+    * Killer moves 
+    * Losing captures (sorted by SEE)
+    * Quiet moves (sorted by the history heuristic)
+  * Quiescence exact ordering:
+    * TT move
+    * Queen promotions
+    * Winning + Equal captures (sorted by MVV-LVA)
+    * Underpromotions
+    * Losing captures (MVV-LVA losing captures are reassested by SEE)
+    * Quiet moves (blocking checks)
 
 * <b>Time management:</b> ``base / 20 + inc / 2``
 
@@ -95,6 +101,7 @@ To make the results more tangible, here's a more intuitive way to put it:
 | v0.4.1 | History heuristic | 60+0.6 | 63.83 ± 19.29 | 233 / 295 / 116 |
 | v0.4.2 | Killer heuristic. Fixed History heuristic :) | 60+0.6 | 88.37 ± 21.67 | 199 / 224 / 75 |
 | v0.4.3 | Pawn hash + other speed optimisations | 60+0.6 | 57.49 ± 18.55 | 270 / 326 / 148 |
+| v0.4.4 | SEE capture ordering | 60+0.6 | 49.37 ± 17.13 | 230 / 405 / 123 |
 
 ## Known Issues
 * <b><span style="color:green">[Solved in v0.3.3]</span></b> Zobrist Hashing and En Passant: Two positions being "the same" implies that the possibility of en passant capture is the same. My en passant square variable is being set whenever a pawn double move takes place, regardless of it being possible. That leads to extremely rare situations where a three-fold repetition is missed. It does also affect (most likely in no measurable way) some TT hits.
@@ -106,7 +113,6 @@ Building mode is controlled by the ```MODE``` varible, which can be either ```de
 ```python 
 make                        # Build debug engine
 make MODE=release           # Build release engine
-make release                # Build release engine
 make tests                  # Build debug tests
 make test                   # Build and run debug tests
 make MODE=release test      # Build and run release tests
@@ -119,7 +125,7 @@ Debug and release executables are placed in ```build/debug``` and ```build/relea
 Building using ```NATIVE=1``` compiles using the -march=native GCC flag to use instruction sets supported by the processor used. As such, builds using ```NATIVE=1``` may not run on different machines.
 
 ```bash
-make NATIVE=1 release       # Compile engine
+make NATIVE=1 MODE=release       # Compile engine
 make NATIVE=1 benchmark     # Run benchmarks
 ```
 

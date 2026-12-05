@@ -8,6 +8,21 @@
 #include "types.h"
 
 namespace lightknight {
+    static constexpr int kPieceValuesSEE[] = {
+        100,     // kWhitePawn
+        320,     // kWhiteKnight
+        330,     // kWhiteBishop
+        500,     // kWhiteRook
+        900,     // kWhiteQueen
+        8'000,   // kWhiteKing
+        100,     // kBlackPawn
+        320,     // kBlackKnight
+        330,     // kBlackBishop
+        500,     // kBlackRook
+        900,     // kBlackQueen
+        8'000,   // kBlackKing
+    };
+
     struct PinInfo {
         uint64_t pinned_bb;
         uint64_t pinners_bb;
