@@ -2,6 +2,11 @@
 
 All notable changes to LightKnight are documented in this file.
 
+## Unreleased
+
+### Fixed
+- Fixed a bug in the search function where a move leading to 3 fold repetition is chosen even if it has a positive score. Happened because previously it was possible to do a TT cutoff at the root node, while 3-fold repetition is not checked there. Now TT cutoffs happen only after the root node.
+
 ## [0.4.4] - 2026-12-05
 
 ### Added

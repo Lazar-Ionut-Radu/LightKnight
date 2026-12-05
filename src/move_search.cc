@@ -453,7 +453,7 @@ namespace lightknight::search {
         // Check the transposition table to see if the position is already evaluated.
         // If 50 move rule applies then this is a leaf node (either a checkmate, stalemate
         // or 50-move rule draw, which will be caught right after) -> Don't probe TT.
-        if (!fifty_move_draw) {
+        if (!fifty_move_draw && depth > 0) {
             tt_entry = tt.Probe(zobrist_hash);
             
             if (tt_entry) {
@@ -512,7 +512,7 @@ namespace lightknight::search {
             // Basecase: Quiet position.
             const int score = eval::Evaluate(board, params, pawn_hash);
 
-            tt.Store(zobrist_hash, score, 0, Move{}, TTBound::Exact);
+            tt.Store(zobrist_hash, ScoreToTT(score, depth), 0, Move{}, TTBound::Exact);
             return score;
         }
 
