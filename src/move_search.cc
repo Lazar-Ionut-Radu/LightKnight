@@ -232,7 +232,7 @@ namespace lightknight::search {
         // or 50-move rule draw, which will be caught right after) -> Don't probe TT.
         const bool fifty_move_rule = board.halfmoves >= 100;
 
-        if (!fifty_move_rule) {    
+        if (!fifty_move_rule && depth > 0) {    
             tt_entry = tt.Probe(zobrist_hash);
 
             if (tt_entry) {
