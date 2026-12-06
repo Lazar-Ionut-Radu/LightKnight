@@ -66,6 +66,7 @@ void CheckBoard(const lightknight::Board& actual, const lightknight::Board& expe
     CHECK(actual.fullmoves == expected.fullmoves);
     CHECK(actual.zobrist_hash == expected.zobrist_hash);
     CHECK(actual.pawn_zobrist_hash == expected.pawn_zobrist_hash);
+    CHECK(actual.game_phase == expected.game_phase);
 }
 
 TEST_CASE(

@@ -23,6 +23,16 @@ namespace lightknight {
         8'000,   // kBlackKing
     };
 
+    // https://chessprogramming.org/Tapered_Eval
+    // Weights for computing the game phase for tapered eval.
+    inline constexpr int kGamePhaseWeights[lightknight::kNumPieces] = {
+    //  P  N  B  R  Q  K  P  N  B  R  Q  K  Empty
+        0, 1, 1, 2, 4, 0, 0, 1, 1, 2, 4, 0, 0
+    };
+    inline constexpr int kStartingGamePhase = kGamePhaseWeights[Piece::kWhitePawn] * 16 
+        + kGamePhaseWeights[Piece::kWhiteKnight] * 4 + kGamePhaseWeights[Piece::kWhiteBishop] * 4
+        + kGamePhaseWeights[Piece::kWhiteRook] * 4 + kGamePhaseWeights[Piece::kWhiteQueen] * 2;
+
     struct PinInfo {
         uint64_t pinned_bb;
         uint64_t pinners_bb;
@@ -48,7 +58,8 @@ namespace lightknight {
         // Hoshes for TT and Pawn Hash.
         uint64_t zobrist_hash = 0ULL;
         uint64_t pawn_zobrist_hash = 0ULL;
-        
+        int game_phase = kStartingGamePhase;
+
         // Pinned pieces bb.
         std::array<uint64_t, kNumColors> pins_diagonal_bitboard;
         std::array<uint64_t, kNumColors> pins_straight_bitboard;
@@ -76,7 +87,8 @@ namespace lightknight {
 
         uint64_t ComputeZobristHash() const;
         uint64_t ComputePawnZobristHash() const;
-        
+        int ComputeGamePhase() const;
+
         uint64_t DefendedBB(Color color, uint64_t blockers) const;
         uint64_t DefendedBB(Color color) const;
         uint64_t AttackersBB(uint64_t square_bb, Color my_color) const;

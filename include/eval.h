@@ -14,15 +14,6 @@ namespace lightknight::eval {
         kEG
     };
 
-    // https://chessprogramming.org/Tapered_Eval
-    // Weights for computing the game phase for tapered eval.
-    inline constexpr int kGamePhaseWeights[lightknight::kNumPieces] = {
-        0, 1, 1, 2, 4, 0, 0, 1, 1, 2, 4, 0, 0
-    };
-    inline constexpr int kTotalGamePhase = kGamePhaseWeights[Piece::kWhitePawn] * 16 
-        + kGamePhaseWeights[Piece::kWhiteKnight] * 4 + kGamePhaseWeights[Piece::kWhiteBishop] * 4
-        + kGamePhaseWeights[Piece::kWhiteRook] * 4 + kGamePhaseWeights[Piece::kWhiteQueen] * 2;
-
     // Tapered eval.
     int ComputeGamePhase(const Board& board);
     int ComputeWeightedEval(int phase, int mg_eval, int eg_eval);

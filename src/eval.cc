@@ -28,20 +28,8 @@ namespace lightknight::eval {
         return {-a.first, -a.second};
     }
 
-    int ComputeGamePhase(const Board& board) {
-        int phase = 0;
-
-        for (size_t piece = 0; piece < lightknight::kNumPieces - 1; ++piece)
-            phase += kGamePhaseWeights[piece] * SetBitsCount(board.piece_bitboards[piece]);
-
-        // Rescaled in the range [0, 1024].
-        // Starting position -> 1024 and can only decrease
-        phase = 1024 * phase / kTotalGamePhase; 
-        return phase;
-    }
-
     int ComputeWeightedEval(int phase, int mg_eval, int eg_eval) {
-        return ((mg_eval * phase) + (eg_eval * (1024 - phase))) / 1024;
+        return ((mg_eval * phase) + (eg_eval * (kStartingGamePhase - phase))) / kStartingGamePhase;
     }
 
     template <Piece piece_type>
@@ -389,7 +377,7 @@ namespace lightknight::eval {
     }
 
     int Evaluate(const Board& board, const parameters::EngineParameters& params, PawnHash& pawn_hash) {
-        const int phase_weight = ComputeGamePhase(board);
+        const int phase_weight = board.game_phase;
         const std::pair<int, int> eval = Evaluate_(board, params, pawn_hash);
         const int score = ComputeWeightedEval(phase_weight, eval.first, eval.second);
 

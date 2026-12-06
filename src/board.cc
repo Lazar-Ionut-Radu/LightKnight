@@ -30,6 +30,24 @@ namespace lightknight {
             throw exceptions::FENException("Invalid FEN string");
         }
 
+        // Zero out everything before reinitializing.
+        this->piece_bitboards.fill(0ULL);
+        this->color_bitboards.fill(0ULL);
+        this->castling = 0;
+        this->turn = Color::kWhite;
+        this->en_passant = 0ULL;
+        this->halfmoves = 0;
+        this->fullmoves = 1;
+        this->zobrist_hash = 0ULL;
+        this->pawn_zobrist_hash = 0ULL;
+        this->game_phase = 0;
+        this->pins_diagonal_bitboard.fill(0ULL);
+        this->pins_straight_bitboard.fill(0ULL);
+        this->hashes_history.clear();
+        if (this->hashes_history.capacity() < 256) {
+            this->hashes_history.reserve(256);
+        }
+        
         // Extract each section
         std::string placement_str  = match[1];
         std::string turn_str       = match[2];
@@ -140,6 +158,8 @@ namespace lightknight {
         this->hashes_history.clear();
         this->hashes_history.reserve(256);
         this->hashes_history.push_back(zobrist_hash);
+
+        this->game_phase = this->ComputeGamePhase();
     }
 
     Board Board::FromRaw(
@@ -171,6 +191,7 @@ namespace lightknight {
         board.hashes_history.reserve(256);
         board.hashes_history.push_back(board.zobrist_hash);
 
+        board.game_phase = board.ComputeGamePhase();
         return board;
     }
 
@@ -188,6 +209,7 @@ namespace lightknight {
         this->turn = Color::kWhite;
         this->zobrist_hash = this->ComputeZobristHash();
         this->pawn_zobrist_hash = this->ComputePawnZobristHash();
+        this->game_phase = this->ComputeGamePhase();
 
         this->hashes_history.clear();
         this->hashes_history.reserve(256);
@@ -244,6 +266,15 @@ namespace lightknight {
             hash ^= kZobrists.en_passant[BitboardToSquare(this->en_passant)];
     
         return hash;
+    }
+
+    int Board::ComputeGamePhase() const {
+        int phase = 0;
+
+        for (size_t piece = 0; piece < lightknight::kNumPieces - 1; ++piece)
+            phase += kGamePhaseWeights[piece] * SetBitsCount(piece_bitboards[piece]);
+
+        return phase;
     }
 
     uint64_t Board::DefendedBB(Color color, uint64_t blockers) const {
@@ -479,6 +510,9 @@ namespace lightknight {
 
         if (piece == Piece::kWhitePawn || piece == Piece::kBlackPawn)
             this->pawn_zobrist_hash ^= kZobrists.piece_square[piece][square];
+    
+        // Update game phase.
+        game_phase += kGamePhaseWeights[piece] - kGamePhaseWeights[captured_piece];
     }
 
     void Board::RemovePiece(uint64_t sq) {
@@ -495,6 +529,9 @@ namespace lightknight {
         this->zobrist_hash ^= kZobrists.piece_square[piece][square];
         if (piece == Piece::kWhitePawn || piece == Piece::kBlackPawn)
             this->pawn_zobrist_hash ^= kZobrists.piece_square[piece][square];
+
+        // Update game phase.
+        game_phase -= kGamePhaseWeights[piece];
     }
 
     void Board::MovePiece(uint64_t from, uint64_t to) {

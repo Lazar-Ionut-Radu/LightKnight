@@ -7,6 +7,9 @@ All notable changes to LightKnight are documented in this file.
 ### Fixed
 - Fixed a bug in the search function where a move leading to 3 fold repetition is chosen even if it has a positive score. Happened because previously it was possible to do a TT cutoff at the root node, while 3-fold repetition is not checked there. Now TT cutoffs happen only after the root node.
 
+### Changes
+- Moved the game_phase calculation from eval.h into the Board class. Now the game_phase is computed at board initialization and is incremented with MakeMove UnmakeMove.
+
 ## [0.4.4] - 2026-12-05
 
 ### Added
