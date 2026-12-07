@@ -29,6 +29,9 @@ a good summary of which can be found [here](https://gist.github.com/DOBRO/2592c6
   * TT: Transposition Table
     * Aging mechanism
     * Replace when ``new_depth > old_depth - age_diff``
+  * Delta Pruning:
+    * Safety margin 200 centipawns
+    * Disabled in late endgames 
 
 * <b>Evaluation:</b>
   * Tapered eval: interpolates between midgame and endgame evals.

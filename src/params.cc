@@ -302,7 +302,10 @@ namespace lightknight::parameters {
     EngineParameters::EngineParameters() :
         tt_size_mb {kDefaultHashSizeMB},
         pawn_hash_size_kb {kDefaultPawnHashSizeKB},
-        n_killer_moves {kDefaultNKillerMoves} {};
+        n_killer_moves {kDefaultNKillerMoves},
+        delta_pruning_margin {kDefaultDeltaPruningMargin},
+        delta_pruning_phase_cutoff {kDefaultDeltaPruningPhaseCutoff}
+        {};
     
     // There must be a better way than to place here information about tuning 
     // but I can't be bothered.

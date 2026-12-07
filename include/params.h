@@ -11,6 +11,9 @@ namespace lightknight::parameters {
     const int kDefaultPawnHashSizeKB = 1024 * 4;
     const int kDefaultNKillerMoves = 2;
     
+    const int kDefaultDeltaPruningMargin = 200;
+    const int kDefaultDeltaPruningPhaseCutoff = 4;
+
     struct EvalParameters {
         int piece_values[2][5];
         int psqt[2][6][64];
@@ -35,6 +38,9 @@ namespace lightknight::parameters {
         int tt_size_mb;
         int pawn_hash_size_kb;
         int n_killer_moves;
+
+        int delta_pruning_margin;
+        int delta_pruning_phase_cutoff;
 
         // Constructor with default values.
         EngineParameters();

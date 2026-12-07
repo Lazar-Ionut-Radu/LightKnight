@@ -4,8 +4,11 @@ All notable changes to LightKnight are documented in this file.
 
 ## Unreleased
 
+### Added
+- Delta Pruning, that skips searching capture moves in QS when not in check, not promoting and the captured piece + a margin does not manage to raise alpha. Also disabled in late endgames (when game_phase <= 4). In other words, a heuristic for telling if a capture is good enough to consider. 
+
 ### Fixed
-- Fixed a bug in the search function where a move leading to 3 fold repetition is chosen even if it has a positive score. Happened because previously it was possible to do a TT cutoff at the root node, while 3-fold repetition is not checked there. Now TT cutoffs happen only after the root node.
+- Fixed a bug in the search function where a move leading to 3 fold repetition is chosen even if it has a positive score. Happened because previously it was possible to do a TT cutoff at the root node, while 3-fold repetition is not checked there. Now TT cutoffs happen only after the root node. It does seem to translate to a loss of ELO, at least for self-play, fast time controls. It is probably because of the need to search more nodes.
 
 ### Changes
 - Moved the game_phase calculation from eval.h into the Board class. Now the game_phase is computed at board initialization and is incremented with MakeMove UnmakeMove.
@@ -45,6 +48,7 @@ All notable changes to LightKnight are documented in this file.
 
 ### Added
 - History Heuristic, to order quiet moves. Bonus of ``depth*depth`` for moves that cause a cutoff, penalty of ``depth*depth/2`` for moves searched before a move causing a cutoff.
+
 ## [0.4.0] - 2026-08-17
 
 ### Changed

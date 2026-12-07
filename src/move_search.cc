@@ -526,8 +526,9 @@ namespace lightknight::search {
 
         // Standing pat
         // Allow the search to stop if subsequent captures lead to worse positions.
+        int stand_pat = -search::kInfinity;
         if (!in_check) {
-            const int stand_pat = eval::Evaluate(board, params, pawn_hash);
+            stand_pat = eval::Evaluate(board, params, pawn_hash);
             best_score = stand_pat;
 
             // Return if doing nothing (no capture I mean) is better.
@@ -552,10 +553,33 @@ namespace lightknight::search {
         std::vector<int>& scores = score_lists[depth];
         ScoreQSMoves(moves, scores, num_moves, board, tt_entry);
 
+        // For delta pruning
+        const bool can_delta_prune = !in_check && board.game_phase > params.delta_pruning_phase_cutoff;
+            
         // Recursively search the children nodes.
         while (num_moves > 0) {
             // Pick the best remaining move.
             const Move move = PickMove(moves, scores, num_moves);
+            
+            // Delta Pruning
+            // We test whether a capture move (the value of the captured piece) (+ some safety margin) can increase alpha.
+            // If not, don't search this move 'cause it's too bad.
+            // Don't do delta pruning in late endgames or when in check.
+            if (can_delta_prune) {
+                // Skip delta pruning for promotions.
+                if (!move.IsPromotion() && move.IsCapture()) {
+                    int piece_idx = static_cast<int>(board.GetPiece(move.DestBB())) % 6;
+                    if (move.GetMoveType() == MoveType::kEnPassant) 
+                        piece_idx = 0;
+                    
+                    const int captured_value = params.eval.piece_values[0][piece_idx % 6];
+                    
+                    // Do not search, move too bad.
+                    if (stand_pat + captured_value + params.delta_pruning_margin < alpha) {
+                        continue;
+                    }
+                }
+            }
 
             // Prepare the needed stuff for {Make | Unamake}Move()
             int score;
