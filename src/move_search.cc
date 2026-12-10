@@ -204,7 +204,7 @@ namespace lightknight::search {
         ++stats.search_nodes;
         stats.selective_depth = std::max(stats.selective_depth, depth);
 
-        // Basecase: 
+        // BASECASE: 
         // Draw by 3-fold repetition
         // Moreover, if this position is repeated (even only twice) within the search tree we
         // return a draw result to avoid searches of duplicate subtrees.
@@ -221,12 +221,14 @@ namespace lightknight::search {
 
         // Save for telling fail-low nodes (all nodes) from pv nodes later.
         const int original_alpha = alpha;
+        
+        const uint8_t remaining_depth = max_depth - depth;
+        const int R = (max_depth > 6) ? 3 : 2;
 
         // For TT probing and TT stores.
-        const uint8_t remaining_depth = max_depth - depth;
         const uint64_t zobrist_hash = board.zobrist_hash; 
         TTEntry* tt_entry = nullptr;
-        
+
         // Check the transposition table to see if the position is already evaluated.
         // If 50 move rule applies then this is a leaf node (either a checkmate, stalemate
         // or 50-move rule draw, which will be caught right after) -> Don't probe TT.
@@ -258,7 +260,7 @@ namespace lightknight::search {
             }
         }
 
-        // Basecase:
+        // BASECASE:
         // Reaching the max depth of this search.
         if (depth >= max_depth) {
             return QuiescenceSearch<node_type>(board, alpha, beta, depth, move_lists, score_lists, params, tt, pawn_hash, time_control, stats);
@@ -270,7 +272,7 @@ namespace lightknight::search {
         moves.clear();
         size_t num_moves = movegen::GenerateMoves<movegen::MoveGenType::kAll>(board, moves);
         
-        // Basecase:
+        // BASECASE:
         // There are no legal moves in the position. Checkmate or Stalemate.
         const bool in_check = board.IsInCheck(board.turn);
 
@@ -279,7 +281,7 @@ namespace lightknight::search {
             return score;
         }
         
-        // Basecase:
+        // BASECASE:
         // Draw by 50-move rule (while in check but not checkmated)
         if (fifty_move_rule)
             return 0;
@@ -295,6 +297,13 @@ namespace lightknight::search {
         // First move is always searched with a full window.
         bool first_move = true;
 
+        // For futility pruning
+        bool can_futility_prune = (node_type == SearchNodeType::kNonPVNode) && (remaining_depth <= R) && !IsMateScore(alpha) && !in_check;
+        int static_eval = 0;
+        if (can_futility_prune) {
+            static_eval = eval::Evaluate(board, params, pawn_hash);
+        }
+
         // Recursively seach the children nodes.
         size_t initial_num_moves = num_moves;
         while (num_moves > 0) {
@@ -303,6 +312,20 @@ namespace lightknight::search {
             const Move move = PickMove(moves, scores, num_moves);
             assert(move.IsCapture() == board.IsCapture(move));
             
+            // FUTILITY PRUNING
+            // When there are only R (R=2 when max_depth <= 6, R=3 when max_depth > 6) remaining plies
+            // prune away moves that have a static eval smaller enough than alpha (that will probably
+            // not raise it).
+            // Do not prune when in PV Nodes, when alpha is a mate score or when in check. Only prune
+            // quiet moves (I, at this point, have no easy way to tell if a move gives check, so that
+            // is allowed to be pruned).
+            if (can_futility_prune && !first_move && !move.IsCapture() && !move.IsPromotion()) {
+                const int margin_idx = std::clamp(static_cast<int>(remaining_depth), 1, 3);
+
+                if (static_eval + params.futility_pruning_margins[margin_idx] <= alpha)
+                    continue;
+            }
+
             // Prepare the needed stuff for {Make | Unamake}Move()
             int score;
             UndoMoveInfo undo{};
@@ -355,7 +378,7 @@ namespace lightknight::search {
                 // Store the result in the transposition table.
                 tt.Store(zobrist_hash, ScoreToTT(best_score, depth), remaining_depth, best_move, TTBound::Lower);
                 
-                // History heuristic:
+                // HISTORY HEURISTIC:
                 // History score bonus for quiet moves that cause a cutoff.
                 bool is_quiet = !move.IsCapture() && !move.IsPromotion();
                 int history_bonus = depth * depth;
@@ -371,7 +394,7 @@ namespace lightknight::search {
                         history.Update(moves[i], board.turn, -history_bonus / 2);
                 }
                 
-                // Killer heuristic.
+                // KILLER HEURISTIC
                 if (is_quiet) {
                     // Mate killers.
                     killers.Update(move, depth);
@@ -381,9 +404,9 @@ namespace lightknight::search {
             }
         }
 
-        TTBound bound;
         // Fail-low. The move did not improve the position. It's result is an upper bound on its
         // true score because it has a cut node child, a node that failed high.
+        TTBound bound;
         if (best_score <= original_alpha) {
             bound = TTBound::Upper;
         } else {
@@ -420,7 +443,7 @@ namespace lightknight::search {
         ++stats.q_nodes;
         stats.selective_depth = std::max(stats.selective_depth, depth);
 
-        // Basecase:
+        // BASECASE:
         // Draw by 3-fold repetition
         // Moreover, if this position is repeated (even only twice) within the search tree we
         // return a draw result to avoid searches of duplicate subtrees.
@@ -432,7 +455,7 @@ namespace lightknight::search {
         const bool in_check = board.IsInCheck(board.turn);
         const bool fifty_move_draw = board.halfmoves >= 100;
 
-        // Basecase:
+        // BASECASE:
         // Draw by 50-move rule (while not in check)
         if (fifty_move_draw && !in_check)
             return 0;
@@ -491,7 +514,7 @@ namespace lightknight::search {
             num_moves = movegen::GenerateMoves<movegen::MoveGenType::kTactical>(board, moves);
         }
 
-        // Basecase.
+        // BASECASE
         // If there are no moves it's either checkmate, stalemate, or just a quiet position.
         if (num_moves == 0) {
             // Basecase: Checkmate
@@ -502,21 +525,24 @@ namespace lightknight::search {
                 return score;
             }
 
-            // Basecase: Stalemate
+            // BASECASE
+            // Stalemate
             moves.clear();
             if (movegen::GenerateMoves<movegen::MoveGenType::kQuiet>(board, moves) == 0) {
                 tt.Store(zobrist_hash, 0, 0, Move{}, TTBound::Exact);
                 return 0;
             }
 
-            // Basecase: Quiet position.
+            // BASECASE
+            // Quiet position.
             const int score = eval::Evaluate(board, params, pawn_hash);
 
             tt.Store(zobrist_hash, ScoreToTT(score, depth), 0, Move{}, TTBound::Exact);
             return score;
         }
 
-        // Basecase: Draw by 50-move rule. (when in check)
+        // BASECASE
+        // Draw by 50-move rule. (when in check)
         if (fifty_move_draw)
             return 0;
 
@@ -524,7 +550,7 @@ namespace lightknight::search {
         int best_score = -search::kInfinity;
         Move best_move{};
 
-        // Standing pat
+        // STANDING PAT
         // Allow the search to stop if subsequent captures lead to worse positions.
         int stand_pat = -search::kInfinity;
         if (!in_check) {
@@ -534,7 +560,7 @@ namespace lightknight::search {
             // Return if doing nothing (no capture I mean) is better.
             // Beta cutoff, fail-high.
             if (stand_pat >= beta) {
-                tt.Store(zobrist_hash, stand_pat, 0, Move{}, TTBound::Lower);
+                tt.Store(zobrist_hash, ScoreToTT(stand_pat, depth), 0, Move{}, TTBound::Lower);
                 return stand_pat;
             }
 
@@ -561,7 +587,7 @@ namespace lightknight::search {
             // Pick the best remaining move.
             const Move move = PickMove(moves, scores, num_moves);
             
-            // Delta Pruning
+            // DELTA PRUNING
             // We test whether a capture move (the value of the captured piece) (+ some safety margin) can increase alpha.
             // If not, don't search this move 'cause it's too bad.
             // Don't do delta pruning in late endgames or when in check.
@@ -637,9 +663,9 @@ namespace lightknight::search {
             }
         }
 
-        TTBound bound;
         // Fail-low. The move did not improve the position. It's result is an upper bound on its
         // true score because it has a cut node child, a node that failed high.
+        TTBound bound;
         if (best_score <= original_alpha) {
             bound = TTBound::Upper;
         } else {

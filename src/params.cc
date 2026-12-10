@@ -304,7 +304,8 @@ namespace lightknight::parameters {
         pawn_hash_size_kb {kDefaultPawnHashSizeKB},
         n_killer_moves {kDefaultNKillerMoves},
         delta_pruning_margin {kDefaultDeltaPruningMargin},
-        delta_pruning_phase_cutoff {kDefaultDeltaPruningPhaseCutoff}
+        delta_pruning_phase_cutoff {kDefaultDeltaPruningPhaseCutoff},
+        futility_pruning_margins{kDefaultFutilityPruningMargins[1], kDefaultFutilityPruningMargins[1], kDefaultFutilityPruningMargins[2], kDefaultFutilityPruningMargins[3]}
         {};
     
     // There must be a better way than to place here information about tuning 

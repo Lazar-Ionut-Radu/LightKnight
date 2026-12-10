@@ -101,7 +101,7 @@ namespace lightknight::uci {
     }
 
     void UCI::HandleUci() {
-        this->PrintLine("id name LightKnight v0.4.5");
+        this->PrintLine("id name LightKnight v0.5.0");
         this->PrintLine("id author Lazar Ionut-Radu");
 
         // Print out the engine's options.
