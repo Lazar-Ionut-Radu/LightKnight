@@ -7,17 +7,28 @@
 
 namespace lightknight::parameters {
     // Default engine params.
+    // Engine data structure size params.
     const int kDefaultHashSizeMB = 256;
     const int kDefaultPawnHashSizeKB = 1024 * 4;
     const int kDefaultNKillerMoves = 2;
-    
+
+    // Delta pruning params.
     const int kDefaultDeltaPruningMargin = 200;
     const int kDefaultDeltaPruningPhaseCutoff = 4;
 
+    // Futility pruning params.
     const int kDefaultFutilityPruningMargins[4] = {0, 150, 300, 450};
 
+    // Null move pruning params.
     const int kDefaultNmpMarginSlope = 0;
     const int kDefaultNmpMarginIntercept = 0;
+
+    // Late move reduction params.
+    const double kDefaultLmrBaseQuiet = 0.75;
+    const double kDefaultLmrDivisorQuiet = 2.71;
+    const double kDefaultLmrBaseTactical = 0.75;
+    const double kDefaultLmrDivisorTactical = 2.71;
+    const int kDefaultLmrFullDepthMoves = 3; // How many moves to fully search before LMRs
 
     struct EvalParameters {
         int piece_values[2][5];
@@ -50,6 +61,14 @@ namespace lightknight::parameters {
 
         int nmp_margin_slope;
         int nmp_margin_intercept;
+
+        double lmr_base_quiet;
+        double lmr_divisor_quiet;
+        double lmr_base_tactical;
+        double lmr_divisor_tactical;
+        int lmr_table_quiet[128][256]; // Precomputed depth reductions.
+        int lmr_table_tactical[128][256]; 
+        int lmr_full_depth_moves; // How many moves to fully search before LMRs
         
         // Constructor with default values.
         EngineParameters();

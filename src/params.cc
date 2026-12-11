@@ -3,6 +3,7 @@
 #include <fstream>
 #include <sstream>
 #include <vector>
+#include <cmath>
 
 #include "params.h"
 
@@ -305,10 +306,33 @@ namespace lightknight::parameters {
         n_killer_moves {kDefaultNKillerMoves},
         delta_pruning_margin {kDefaultDeltaPruningMargin},
         delta_pruning_phase_cutoff {kDefaultDeltaPruningPhaseCutoff},
-        futility_pruning_margins{kDefaultFutilityPruningMargins[1], kDefaultFutilityPruningMargins[1], kDefaultFutilityPruningMargins[2], kDefaultFutilityPruningMargins[3]},
+        futility_pruning_margins{
+            kDefaultFutilityPruningMargins[1],
+            kDefaultFutilityPruningMargins[1],
+            kDefaultFutilityPruningMargins[2],
+            kDefaultFutilityPruningMargins[3]
+        },
         nmp_margin_slope{kDefaultNmpMarginSlope},
-        nmp_margin_intercept{kDefaultNmpMarginIntercept}
-        {};
+        nmp_margin_intercept{kDefaultNmpMarginIntercept},
+        lmr_base_quiet{kDefaultLmrBaseQuiet},
+        lmr_divisor_quiet{kDefaultLmrDivisorQuiet},
+        lmr_base_tactical{kDefaultLmrBaseTactical},
+        lmr_divisor_tactical{kDefaultLmrDivisorTactical},
+        lmr_full_depth_moves{kDefaultLmrFullDepthMoves}
+        {
+            // Precompute the LMR depth reductions.
+            for (int d = 1; d < 128; d++) {
+                for (int m = 1; m < 256; m++) {
+                    lmr_table_quiet[d][m] = static_cast<int>(
+                        lmr_base_quiet + (std::log(d) * std::log(m)) / lmr_divisor_quiet
+                    );
+
+                    lmr_table_tactical[d][m] = static_cast<int>(
+                        lmr_base_tactical + (std::log(d) * std::log(m)) / lmr_divisor_tactical
+                    );
+                }
+            }
+        };
     
     // There must be a better way than to place here information about tuning 
     // but I can't be bothered.

@@ -222,7 +222,7 @@ namespace lightknight::search {
         // Save for telling fail-low nodes (all nodes) from pv nodes later.
         const int original_alpha = alpha;
         
-        const uint8_t remaining_depth = max_depth - depth;
+        const int remaining_depth = max_depth - depth;
         const int R = (max_depth > 6) ? 3 : 2;
 
         // For TT probing and TT stores.
@@ -294,9 +294,6 @@ namespace lightknight::search {
         int best_score = -search::kInfinity;
         Move best_move{};
 
-        // First move is always searched with a full window.
-        bool first_move = true;
-
         bool can_futility_prune = (node_type == SearchNodeType::kNonPVNode) && !in_check
             && (remaining_depth <= R) && !IsMateScore(alpha);
         bool can_null_move_prune = (node_type == SearchNodeType::kNonPVNode) && !in_check
@@ -331,10 +328,14 @@ namespace lightknight::search {
         }
 
         // Recursively seach the children nodes.
-        size_t initial_num_moves = num_moves;
+        size_t num_moves_searched = 0;
+        const bool can_lmr = !in_check && (node_type == SearchNodeType::kNonPVNode) &&
+            (remaining_depth >= 3);
+
         while (num_moves > 0) {
             // Pick the best remaining move.
-            // That move gets moved at the end of the moves vector and num_moves is decremented.
+            // That move gets moved at the end of the moves vector.
+            // num_moves is decremented.
             const Move move = PickMove(moves, scores, num_moves);
             assert(move.IsCapture() == board.IsCapture(move));
             
@@ -345,8 +346,8 @@ namespace lightknight::search {
             // Do not prune when in PV Nodes, when alpha is a mate score or when in check. Only prune
             // quiet moves (I, at this point, have no easy way to tell if a move gives check, so that
             // is allowed to be pruned).
-            if (can_futility_prune && !first_move && !move.IsCapture() && !move.IsPromotion()) {
-                const int margin_idx = std::clamp(static_cast<int>(remaining_depth), 1, 3);
+            if (can_futility_prune && (num_moves_searched > 0) && !move.IsCapture() && !move.IsPromotion()) {
+                const int margin_idx = std::clamp(remaining_depth, 1, 3);
 
                 if (static_eval + params.futility_pruning_margins[margin_idx] <= alpha)
                     continue;
@@ -364,22 +365,43 @@ namespace lightknight::search {
             // Re-searches should not be numerous given a good move ordering, the benefits of the
             // faster zero-window searches will outweight the re-searches.
             board.MakeMove(move, undo);
-            if (first_move) {
-                // Full search
+            if (num_moves_searched == 0) {
+                // Full search for the first move.
                 score = -PrincipalVariationSearch<node_type>(board, -beta, -alpha, max_depth, depth + 1, move_lists, score_lists, params, tt, pawn_hash, history, killers, time_control, stats);
-                first_move = false;
             } else {
-                // Zero-window search.
-                score = -PrincipalVariationSearch<SearchNodeType::kNonPVNode>(board, -alpha - 1, -alpha, max_depth, depth + 1, move_lists, score_lists, params, tt, pawn_hash, history, killers, time_control, stats);
-                
-                // If the move was proven to give an improvement, re-search it will a full window.
-                // The node time constraint makes sure that we don't re-evaluate nodes that already
-                // have a null-window (that can be further down a subtree)
-                if (score > alpha && node_type == SearchNodeType::kPVNode)
-                    score = -PrincipalVariationSearch<SearchNodeType::kPVNode>(board, -beta, -alpha, max_depth, depth + 1, move_lists, score_lists, params, tt, pawn_hash, history, killers, time_control, stats);
+                // LATE MOVE REDUCTIONS (LMR)
+                //
+                // The idea is that moves searched earlier are probably better, so we search later
+                // moves with a reduce depth, to check if it improves alpha. If it does, search
+                // again.
+                bool needs_full_depth_search = true;
+                if (can_lmr && num_moves_searched > params.lmr_full_depth_moves) {
+                    // Reduce quiet moves more than tactical moves.
+                    int reduction = (move.IsCapture() || move.IsPromotion())
+                        ? params.lmr_table_tactical[remaining_depth][num_moves_searched]
+                        : params.lmr_table_quiet[remaining_depth][num_moves_searched];
+
+                    if ((reduction > 0) && (max_depth - reduction > depth + 1)) {
+                        score = -PrincipalVariationSearch<SearchNodeType::kNonPVNode>(board, -alpha - 1, -alpha, max_depth - reduction, depth + 1, move_lists, score_lists, params, tt, pawn_hash, history, killers, time_control, stats);
+                        needs_full_depth_search = (score > alpha); 
+                    }
+                }
+
+                // Full-depth zero-window search (if LMR did not prune it)
+                if (needs_full_depth_search) {
+                    // Zero-window search.
+                    score = -PrincipalVariationSearch<SearchNodeType::kNonPVNode>(board, -alpha - 1, -alpha, max_depth, depth + 1, move_lists, score_lists, params, tt, pawn_hash, history, killers, time_control, stats);
+                    
+                    // If the move was proven to give an improvement, re-search it will a full window.
+                    // The node time constraint makes sure that we don't re-evaluate nodes that already
+                    // have a null-window (that can be further down a subtree)
+                    if (score > alpha && node_type == SearchNodeType::kPVNode)
+                        score = -PrincipalVariationSearch<SearchNodeType::kPVNode>(board, -beta, -alpha, max_depth, depth + 1, move_lists, score_lists, params, tt, pawn_hash, history, killers, time_control, stats);
+                }
             }
             board.UnmakeMove(move, undo);
-            
+            ++num_moves_searched;
+
             // Check if the allocated time elapsed. Important to do after restoring the board and
             // before modifying the score, as a dummy score is returned here.
             if (time_control.stopped)
@@ -415,6 +437,7 @@ namespace lightknight::search {
                 // Because of how PickMoves() modifies the moves vector, moves[num_moves] is the
                 // currently picked move (that caused a cutoff) and the moves after that are the
                 // previously searched moves. 
+                int initial_num_moves = num_moves + num_moves_searched;
                 for (size_t i = num_moves + 1; i < initial_num_moves; ++i) {
                     if (!moves[i].IsCapture() && !moves[i].IsPromotion())
                         history.Update(moves[i], board.turn, -history_bonus / 2);
@@ -424,8 +447,8 @@ namespace lightknight::search {
                 if (is_quiet) {
                     // Mate killers.
                     killers.Update(move, depth);
-                
                 }
+
                 return best_score; // Fail-soft.
             }
         }

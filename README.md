@@ -1,6 +1,6 @@
 # LightKnight
 
-LightKnight is an open-source UCI chess engine written in C++ as a hobby project.
+LightKnight is an open-source UCI chess engine written in C++ developed as a hobby project.
 
 ---
 
@@ -8,6 +8,7 @@ The first time I tried my hand at chess programming was during my second year in
 
 In the beginning, my goal was just to make something that can beat me at chess. It turned out I might've been too confident in my chess abilities, I got wiped out by a minimal set of features, so now I gotta see how far I can take it.
 
+## Features
 Here is a summary of what I have yet implemented, that covers both algorithms, heuristics, choises regarding LightKnight's ability to play chess, as well as the subset of supported UCI features,
 a good summary of which can be found [here](https://gist.github.com/DOBRO/2592c6dad754ba67e6dcaec8c90165bf). There's also the changelog file for a more in depth look.
 
@@ -108,6 +109,7 @@ To make the results more tangible, here's a more intuitive way to put it:
 | v0.4.4 | SEE capture ordering | 60+0.6 | 49.37 ± 17.13 | 230 / 405 / 123 |
 | v0.5.0 | Delta pruning + Futility pruning + No TT cutoffs at depth 0 (losses ELO but necessary) | 60+0.6 | 58.3 ± 18.51 | 276 / 339 / 149 |
 | v0.5.1 | Null move pruning | 60+0.6 | 114.92 ± 24.33 | 208 / 175 / 65 |
+| v0.5.2 | Late move reductions | 60+0.6 | 65.49 ± 19.85 | 219 / 307 / 102 | 
 
 ## Known Issues
 * <b><span style="color:green">[Solved in v0.3.3]</span></b> Zobrist Hashing and En Passant: Two positions being "the same" implies that the possibility of en passant capture is the same. My en passant square variable is being set whenever a pawn double move takes place, regardless of it being possible. That leads to extremely rare situations where a three-fold repetition is missed. It does also affect (most likely in no measurable way) some TT hits.
