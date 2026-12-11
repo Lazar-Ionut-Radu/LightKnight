@@ -760,6 +760,58 @@ namespace lightknight {
         this->fullmoves = undo.fullmoves;
     }
     
+    void Board::MakeNullMove(lightknight::UndoMoveInfo& undo)
+    {
+        // Save the undo context.
+        undo.en_passant = this->en_passant;
+        undo.halfmoves = this->halfmoves;
+        undo.fullmoves = this->fullmoves;
+
+        // Modify en passant
+        if (this->en_passant != 0) {
+            this->zobrist_hash ^= kZobrists.en_passant[BitboardToSquare(this->en_passant)];
+            this->pawn_zobrist_hash ^= kZobrists.en_passant[BitboardToSquare(this->en_passant)];
+        }
+        this->en_passant = 0ull;
+        
+        // Half / Full move clocks.
+        this->halfmoves++;
+        if (turn == Color::kBlack) {
+            this->fullmoves++;
+        }
+
+        // Player turn
+        this->turn = OppositeColor(turn);
+        this->zobrist_hash ^= kZobrists.turn;
+
+        // Push position to history.
+        // I doubt it will cause draw problems with repetition when doing null move pruning.
+        this->hashes_history.push_back(this->zobrist_hash);
+    }
+
+    void Board::UnmakeNullMove(lightknight::UndoMoveInfo& undo)
+    {
+        // Get rid of that position from the history of hashes.
+        this->hashes_history.pop_back();
+
+        // Return to the side that originally made the move.
+        this->turn = OppositeColor(this->turn);
+        this->zobrist_hash ^= kZobrists.turn;
+
+        // Undo the en passant if it was possible before.
+        this->en_passant = undo.en_passant;
+        if (undo.en_passant != 0) {
+            this->zobrist_hash ^= kZobrists.en_passant[BitboardToSquare(undo.en_passant)];
+            this->pawn_zobrist_hash ^= kZobrists.en_passant[BitboardToSquare(undo.en_passant)];
+        }
+        
+        // We don't have to worry about the following, because a null move does not modify them:
+        // Having an en passant square set, changing the castling rights, any pieces changes.
+
+        this->halfmoves = undo.halfmoves;
+        this->fullmoves = undo.fullmoves;
+    }
+        
     bool Board::IsCapture(Move move) const {
         return move.GetMoveType() == MoveType::kEnPassant ||
             this->GetPiece(move.DestBB()) != Piece::kEmpty;

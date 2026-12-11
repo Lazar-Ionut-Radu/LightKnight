@@ -297,11 +297,37 @@ namespace lightknight::search {
         // First move is always searched with a full window.
         bool first_move = true;
 
-        // For futility pruning
-        bool can_futility_prune = (node_type == SearchNodeType::kNonPVNode) && (remaining_depth <= R) && !IsMateScore(alpha) && !in_check;
+        bool can_futility_prune = (node_type == SearchNodeType::kNonPVNode) && !in_check
+            && (remaining_depth <= R) && !IsMateScore(alpha);
+        bool can_null_move_prune = (node_type == SearchNodeType::kNonPVNode) && !in_check
+            && (board.game_phase > 2) && (remaining_depth > R) && !IsMateScore(beta);
+
         int static_eval = 0;
-        if (can_futility_prune) {
+        if (can_futility_prune || can_null_move_prune) {
             static_eval = eval::Evaluate(board, params, pawn_hash);
+        }
+
+        // NULL MOVE PRUNING
+        // If doing a "null move", i.e. nothing, passing the turn, results in a beta cutoff, then
+        // the real eval will also result in a beta cutoff.
+        // This search is done at a reduced depth, given by the R value (2 or 3). We do it when not
+        // in a PV node and not in check for tactical stability. Also, in late endgames there's the
+        // possibility of zugzwang, so we turn it off then. 
+        // To sus out bad searches we condition NMP on we check if the static eval exceed beta.
+        int nmp_margin = params.nmp_margin_slope * remaining_depth + params.nmp_margin_intercept;
+        if (can_null_move_prune && static_eval > beta + nmp_margin) {
+            // Make null move.
+            UndoMoveInfo undo;
+            board.MakeNullMove(undo);
+
+            // Test if it causes a beta cutoff.
+            int null_score = -PrincipalVariationSearch<SearchNodeType::kNonPVNode>(board, -beta, -beta + 1, max_depth - R, depth + 1, move_lists, score_lists, params, tt, pawn_hash, history, killers, time_control, stats);
+
+            board.UnmakeNullMove(undo);
+
+            if (null_score >= beta) {
+                return IsMateScore(null_score) ? beta : null_score;
+            }
         }
 
         // Recursively seach the children nodes.

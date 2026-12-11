@@ -115,6 +115,9 @@ namespace lightknight {
         void MakeMove(lightknight::Move move, lightknight::UndoMoveInfo& undo);
         void UnmakeMove(lightknight::Move move, const lightknight::UndoMoveInfo& undo);
     
+        void MakeNullMove(lightknight::UndoMoveInfo& undo);
+        void UnmakeNullMove(lightknight::UndoMoveInfo& undo);
+        
         bool IsCapture(Move move) const;
         Piece GetCapturedPiece(Move move) const;
         Piece GetMovedPiece(Move move) const;

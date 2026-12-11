@@ -2,6 +2,11 @@
 
 All notable changes to LightKnight are documented in this file.
 
+## [0.5.1]
+### Added
+- Board::MakeNullMove(), Board::UnmakeNullMove()
+- Null move pruning (R=2 or 3 when max_depth > 6)
+
 ## [0.5.0]
 
 ### Added

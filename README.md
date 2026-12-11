@@ -28,10 +28,11 @@ a good summary of which can be found [here](https://gist.github.com/DOBRO/2592c6
   * TT: Transposition Table
     * Aging mechanism
     * Replace when ``new_depth > old_depth - age_diff``
-  * Deep Futility Pruning:
-    * At depth 2 (or depth 3 when max_depth > 6)
+  * Deep Futility Pruning
   * Delta Pruning:
     * Disabled in late endgames 
+  * Null Move Pruning
+  * Late Move Reductions
 
 * <b>Evaluation:</b>
   * Tapered eval: interpolates between midgame and endgame evals.
@@ -105,7 +106,8 @@ To make the results more tangible, here's a more intuitive way to put it:
 | v0.4.2 | Killer heuristic. Fixed History heuristic :) | 60+0.6 | 88.37 ± 21.67 | 199 / 224 / 75 |
 | v0.4.3 | Pawn hash + other speed optimisations | 60+0.6 | 57.49 ± 18.55 | 270 / 326 / 148 |
 | v0.4.4 | SEE capture ordering | 60+0.6 | 49.37 ± 17.13 | 230 / 405 / 123 |
-| v0.5.0 | Delta Pruning + Futility Pruning + No TT cutoffs at depth 0 (losses ELO but necessary) | 60+0.6 | 58.3 ± 18.51 | 276 / 339 / 149 |
+| v0.5.0 | Delta pruning + Futility pruning + No TT cutoffs at depth 0 (losses ELO but necessary) | 60+0.6 | 58.3 ± 18.51 | 276 / 339 / 149 |
+| v0.5.1 | Null move pruning | 60+0.6 | 114.92 ± 24.33 | 208 / 175 / 65 |
 
 ## Known Issues
 * <b><span style="color:green">[Solved in v0.3.3]</span></b> Zobrist Hashing and En Passant: Two positions being "the same" implies that the possibility of en passant capture is the same. My en passant square variable is being set whenever a pawn double move takes place, regardless of it being possible. That leads to extremely rare situations where a three-fold repetition is missed. It does also affect (most likely in no measurable way) some TT hits.

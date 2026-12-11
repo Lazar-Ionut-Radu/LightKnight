@@ -16,6 +16,9 @@ namespace lightknight::parameters {
 
     const int kDefaultFutilityPruningMargins[4] = {0, 150, 300, 450};
 
+    const int kDefaultNmpMarginSlope = 0;
+    const int kDefaultNmpMarginIntercept = 0;
+
     struct EvalParameters {
         int piece_values[2][5];
         int psqt[2][6][64];
@@ -45,6 +48,9 @@ namespace lightknight::parameters {
         int delta_pruning_phase_cutoff;
         int futility_pruning_margins[4];
 
+        int nmp_margin_slope;
+        int nmp_margin_intercept;
+        
         // Constructor with default values.
         EngineParameters();
     };

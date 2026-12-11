@@ -305,7 +305,9 @@ namespace lightknight::parameters {
         n_killer_moves {kDefaultNKillerMoves},
         delta_pruning_margin {kDefaultDeltaPruningMargin},
         delta_pruning_phase_cutoff {kDefaultDeltaPruningPhaseCutoff},
-        futility_pruning_margins{kDefaultFutilityPruningMargins[1], kDefaultFutilityPruningMargins[1], kDefaultFutilityPruningMargins[2], kDefaultFutilityPruningMargins[3]}
+        futility_pruning_margins{kDefaultFutilityPruningMargins[1], kDefaultFutilityPruningMargins[1], kDefaultFutilityPruningMargins[2], kDefaultFutilityPruningMargins[3]},
+        nmp_margin_slope{kDefaultNmpMarginSlope},
+        nmp_margin_intercept{kDefaultNmpMarginIntercept}
         {};
     
     // There must be a better way than to place here information about tuning 
